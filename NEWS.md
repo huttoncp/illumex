@@ -21,6 +21,15 @@ Mended in `ilm_profile()`:
   missing, so a cluster's shares added up to less than 1. It now counts
   them. `share_all` was right and is unchanged.
 
+Mended in the data's id:
+
+* `ilm_data_id()` gave `NA` for a data frame holding `-0` or any of many
+  ordinary numbers -- 2097153, 4194306, `1 + 2^-21` among them -- since one
+  bit pattern was read as missing. Two different data frames of one shape
+  then had the same id, and `ilm_apply_remedy()` applied a remedies table
+  listed for one of them to the other. The id is now defined for every
+  number; every id that was defined before is unchanged.
+
 Mended in `ilm_describe()` and `ilm_describe_all()`:
 
 * A numeric column, or a group of one, with no non-missing values (all `NA`,

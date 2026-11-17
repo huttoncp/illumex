@@ -48,7 +48,12 @@ ilm_id_words <- function(x, p) {
   if (is.numeric(x)) {
     w <- readBin(writeBin(as.double(x), raw(), endian = "little"), "integer",
                  n = 2L * n, size = 4L, endian = "little")
-    return(matrix(as.numeric(w) %% p, n, 2L, byrow = TRUE))
+    ## readBin() gives NA for the one word 0x80000000 -- the high word of -0
+    ## and the low word of 2097153, 2^22 + 2, 1 + 2^-21 and many others --
+    ## which made the whole id NA. Read as signed, that word is -2^31; every
+    ## other word reads as before, so every id that was defined is unchanged.
+    w <- as.numeric(w); w[is.na(w)] <- -2^31
+    return(matrix(w %% p, n, 2L, byrow = TRUE))
   }
   ## anything else -- a list column -- by its printed form
   matrix(ilm_id_str(vapply(x, function(e) paste(deparse(e), collapse = " "), ""), p), n)
