@@ -16,7 +16,8 @@ ilm_recode_errors(
   subset_negate = FALSE,
   subset_fixed = FALSE,
   cols_negate = FALSE,
-  cols_fixed = FALSE
+  cols_fixed = FALSE,
+  drop_levels = TRUE
 )
 }
 \arguments{
@@ -40,6 +41,14 @@ predicate, as in \link{ilm_selection}.}
 \item{keep_all}{\code{TRUE} (the default) returns every row and column, with
 only the chosen cells recoded; \code{FALSE} returns just the chosen rows and
 columns, recoded.}
+
+\item{drop_levels}{\code{TRUE} (the default) drops a factor level named in
+\code{errors} that no row of the column holds after the recoding; \code{FALSE}
+keeps it. A level that some other row still holds is kept either way (a
+row outside \code{subset} or \code{ind} can hold it), and so is a level not named in
+\code{errors}, whether or not a row holds it. A \code{replacement} that is not yet a
+level of a factor is added as its last level. It has no effect on a column
+that is not a factor.}
 }
 \value{
 An object of the same shape as \code{data}, or with \code{keep_all = FALSE}
@@ -56,4 +65,8 @@ d <- data.frame(x = c(1, 999, 3), y = c(999, 2, 3), site = c("a", "b", "a"))
 ilm_recode_errors(d, errors = 999, cols = "x")
 ## only at site a, and only there returned
 ilm_recode_errors(d, errors = 999, subset = c(site = "^a$"), keep_all = FALSE)
+## a factor level that no row holds any more is dropped, or kept
+f <- data.frame(g = factor(c("a", "b", "unknown")))
+levels(ilm_recode_errors(f, errors = "unknown")$g)
+levels(ilm_recode_errors(f, errors = "unknown", drop_levels = FALSE)$g)
 }
