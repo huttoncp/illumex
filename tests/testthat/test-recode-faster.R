@@ -131,8 +131,11 @@ errors_set <- list(
   as.Date("2020-01-02"), as.POSIXct("2020-01-01 13:00:00", tz = "UTC"), "2020-01-02",
   as.difftime(999, units = "secs"), NA_character_, NA_integer_, c(NA, NaN))
 replacement_set <- list(NA, 0, "z", -99L, NA_character_, "unknown", c("x", "y"))
+## every row in reverse order too: a replacement longer than 1 is recycled over
+## the hits in the rows' order, so that order must be the column's on both paths
 subset_set <- list(NULL, 1:6, c(2L, 5L, 12L),
-                   rep(c(TRUE, FALSE, NA), length.out = n_rows), rep(TRUE, n_rows))
+                   rep(c(TRUE, FALSE, NA), length.out = n_rows), rep(TRUE, n_rows),
+                   rev(seq_len(n_rows)))
 
 test_that("ilm_recode_hit() gives what %in% gives, for every type of column and errors", {
   d <- frame()

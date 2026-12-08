@@ -818,8 +818,10 @@ ilm_recode_errors <- function(data, errors, replacement = NA,
       return(if (isTRUE(keep_all)) data else data[ri, ci, drop = FALSE])
     }
     ## rows are positions without repeats, so all of them were chosen when
-    ## there are as many as rows; then no copy of a column's rows is made
-    all_rows <- length(ri) == nrow(df)
+    ## there are as many as rows; then no copy of a column's rows is made.
+    ## They must also be in the column's order, since a replacement longer
+    ## than 1 is recycled over the hits in the rows' order.
+    all_rows <- length(ri) == nrow(df) && !is.unsorted(ri)
     for (j in ci) {
       v <- data[[j]]
       if (is.factor(v)) {
