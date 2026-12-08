@@ -68,6 +68,11 @@ Faster, with the same results:
   with the groups worked out once, instead of one column at a time. On the
   same data it took 91% to 92% less time and 75% to 87% less memory with
   `by`.
+* `ilm_recode_errors()` and `ilm_recode_errors_vec()` find the values to
+  recode faster: a factor's on its levels, each level once, and a column with
+  no class by a faster match, without first copying the rows of a column
+  whose rows are all chosen. A column with a class, such as a date, is
+  recoded as before. (Draft wording, for Craig; timings to follow.)
 
 # illumex 0.0.8.9007
 
