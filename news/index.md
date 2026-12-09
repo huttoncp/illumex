@@ -5,8 +5,7 @@
 Changed in
 [`ilm_recode_errors()`](https://huttoncp.github.io/illumex/reference/ilm_recode_errors.md)
 and
-[`ilm_recode_errors_vec()`](https://huttoncp.github.io/illumex/reference/ilm_recode_errors_vec.md)
-(draft wording, for Craig):
+[`ilm_recode_errors_vec()`](https://huttoncp.github.io/illumex/reference/ilm_recode_errors_vec.md):
 
 - A new argument, `drop_levels = TRUE`. For a factor, a level named in
   `errors` that no row of the column holds after the recoding is
@@ -26,6 +25,14 @@ and
   last level, as
   [`ilm_recode_errors_vec()`](https://huttoncp.github.io/illumex/reference/ilm_recode_errors_vec.md)
   did.
+
+Mended in
+[`ilm_profile()`](https://huttoncp.github.io/illumex/reference/ilm_profile.md):
+
+- In `frequencies`, the “(missing)” row of a categorical column gave `n`
+  0 and `share` 0 in every cluster, however many of the cluster’s rows
+  were missing, so a cluster’s shares added up to less than 1. It now
+  counts them. `share_all` was right and is unchanged.
 
 Mended in
 [`ilm_describe()`](https://huttoncp.github.io/illumex/reference/ilm_describe.md)
