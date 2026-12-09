@@ -1,7 +1,6 @@
 # illumex 0.0.8.9008
 
-Changed in `ilm_recode_errors()` and `ilm_recode_errors_vec()` (draft wording,
-for Craig):
+Changed in `ilm_recode_errors()` and `ilm_recode_errors_vec()`:
 
 * A new argument, `drop_levels = TRUE`. For a factor, a level named in
   `errors` that no row of the column holds after the recoding is dropped,
@@ -14,6 +13,13 @@ for Craig):
   the warning "invalid factor level, NA generated", when `ilm_recode_errors()`
   recoded a column of a data frame or took `ind`. It is now added as the last
   level, as `ilm_recode_errors_vec()` did.
+
+Mended in `ilm_profile()`:
+
+* In `frequencies`, the "(missing)" row of a categorical column gave `n` 0
+  and `share` 0 in every cluster, however many of the cluster's rows were
+  missing, so a cluster's shares added up to less than 1. It now counts
+  them. `share_all` was right and is unchanged.
 
 Mended in `ilm_describe()` and `ilm_describe_all()`:
 

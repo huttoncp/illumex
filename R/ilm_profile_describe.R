@@ -353,8 +353,10 @@ ilm_profile_frequencies <- function(data, cl, missing = FALSE) {
     ta <- table(f, useNA = "ifany")
     for (cc in cls) {
       m <- !is.na(cl) & cl == cc
+      ## matched by position, not by name: a missing value's name is NA,
+      ## which as an index matches nothing, so its count read as 0
       tb <- table(f[m], useNA = "ifany")
-      tb <- tb[names(ta)]; tb[is.na(tb)] <- 0L
+      tb <- tb[match(names(ta), names(tb))]; tb[is.na(tb)] <- 0L
       out[[length(out) + 1L]] <- data.frame(
         cluster = cc, variable = v,
         value = ifelse(is.na(names(ta)), "(missing)", names(ta)),
