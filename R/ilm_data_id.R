@@ -8,14 +8,15 @@
 ## must not cancel.
 ##
 ## It is computed in base R, exactly, with no hashing package: every value is
-## reduced to integers (a number to the two 32-bit words of its bit pattern, a
-## string to a polynomial hash of its characters, computed once per distinct
-## value), each integer is weighted by its row position under two independent
-## weightings modulo two primes below 2^20, and the column sums are weighted
-## by column position. Every product is below 2^40 and every term is reduced
-## before it is summed, so the sums are exact in double precision. It is not
-## cryptographic; it tells one table's data from another's, which is all it is
-## for. Row names are left out: they are labels, not data.
+## reduced to integers (a number to the two 32-bit words of its bit pattern,
+## with -0 read as 0; a string to a polynomial hash of its characters,
+## computed once per distinct value), each integer is weighted by its row
+## position under two independent weightings modulo two primes below 2^20,
+## and the column sums are weighted by column position. Every product is
+## below 2^40 and every term is reduced before it is summed, so the sums are
+## exact in double precision. It is not cryptographic; it tells one table's
+## data from another's, which is all it is for. Row names are left out: they
+## are labels, not data.
 ## ---------------------------------------------------------------------------
 
 ilm_id_p <- c(1048573, 1048571)
@@ -46,11 +47,17 @@ ilm_id_words <- function(x, p) {
   }
   if (is.complex(x)) return(cbind(ilm_id_words(Re(x), p), ilm_id_words(Im(x), p)))
   if (is.numeric(x)) {
-    w <- readBin(writeBin(as.double(x), raw(), endian = "little"), "integer",
+    ## -0 is equal to 0 and prints as 0, but its bit pattern differs. It is
+    ## read as 0, so that a frame holding -0 has the id of the same frame
+    ## holding 0. No other value changes, so no id that was defined before does.
+    x <- as.double(x)
+    x[which(x == 0)] <- 0
+    w <- readBin(writeBin(x, raw(), endian = "little"), "integer",
                  n = 2L * n, size = 4L, endian = "little")
     ## readBin() gives NA for the one word 0x80000000 -- the high word of -0
-    ## and the low word of 2097153, 2^22 + 2, 1 + 2^-21 and many others --
-    ## which made the whole id NA. Read as signed, that word is -2^31; every
+    ## (read as 0 above) and of a few tiny negative numbers, and the low word
+    ## of 2097153, 2^22 + 2, 1 + 2^-21 and many others -- which made the
+    ## whole id NA. Read as signed, that word is -2^31; every
     ## other word reads as before, so every id that was defined is unchanged.
     w <- as.numeric(w); w[is.na(w)] <- -2^31
     return(matrix(w %% p, n, 2L, byrow = TRUE))

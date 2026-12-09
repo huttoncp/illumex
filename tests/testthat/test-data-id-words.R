@@ -67,3 +67,52 @@ test_that("a remedies table listed for one such frame is refused for another of 
   expect_identical(names(out), "x")
   expect_false(anyNA(attr(out, "cleaning_log")$id_before))
 })
+
+## -0 is equal to 0 and prints as 0, so a frame holding it has the id of the
+## same frame holding 0.
+test_that("a frame holding -0 has the id of the same frame holding 0", {
+  expect_true(1 / -0 < 0)                      # it is negative zero
+  expect_identical(ilm_data_id(data.frame(a = c(5, -0))), ilm_data_id(data.frame(a = c(5, 0))))
+  expect_identical(ilm_data_id(data.frame(a = c(-0, 5))), ilm_data_id(data.frame(a = c(0, 5))))
+  ## and that is the id the frame with 0 had before the mend (see the first test)
+  expect_identical(ilm_data_id(data.frame(a = c(5, -0))), "2x1:a4bf4575fa")
+  ## a value that rounds to -0
+  expect_true(1 / round(-0.0001, 3) < 0)
+  expect_identical(ilm_data_id(data.frame(a = c(5, round(-0.0001, 3)))),
+                   ilm_data_id(data.frame(a = c(5, 0))))
+  ## several columns and rows, with a complex column and a column of text
+  d0 <- data.frame(x = c(0, 1.5, 0, -2), y = c(3, 0, 0, 7),
+                   z = complex(real = c(0, 1, 0, 2), imaginary = c(0, 0, -3, 0)),
+                   s = c("a", "b", "c", "d"), stringsAsFactors = FALSE)
+  d1 <- d0
+  d1$x[c(1, 3)] <- -0
+  d1$y[c(2, 3)] <- -0
+  d1$z <- complex(real = c(-0, 1, -0, 2), imaginary = c(-0, -0, -3, -0))
+  expect_identical(ilm_data_id(d1), ilm_data_id(d0))
+  ## -0 does not hide a difference elsewhere
+  d2 <- d1; d2$x[2] <- 1.25
+  expect_false(ilm_data_id(d2) == ilm_data_id(d0))
+  expect_false(ilm_data_id(data.frame(a = c(1, -0))) == ilm_data_id(data.frame(a = c(5, -0))))
+})
+
+test_that("turning every 0 into -0 never changes an id, over random frames", {
+  set.seed(7)
+  for (k in 1:30) {
+    n <- sample(2:40, 1)
+    d <- data.frame(x = sample(c(0, 0, 1, -1, 2.5, 1e-300, NA, NaN, Inf, 2097153), n, TRUE),
+                    y = sample(c(0, 5, -3.25), n, TRUE))
+    e <- d
+    e$x[which(e$x == 0)] <- -0
+    e$y[which(e$y == 0)] <- -0
+    expect_identical(ilm_data_id(e), ilm_data_id(d), label = paste("frame", k))
+  }
+})
+
+test_that("a tiny negative number keeps an id of its own", {
+  ## -2^-1074 has the word 0x80000000 as its high word, like -0, and 1 as its low
+  tiny <- -2^-1074
+  expect_true(tiny < 0)
+  id <- ilm_data_id(data.frame(a = c(5, tiny)))
+  expect_match(id, "^2x1:[0-9a-f]{10}$")
+  expect_false(id == ilm_data_id(data.frame(a = c(5, 0))))
+})

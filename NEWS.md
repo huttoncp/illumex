@@ -28,7 +28,9 @@ Mended in the data's id:
   bit pattern was read as missing. Two different data frames of one shape
   then had the same id, and `ilm_apply_remedy()` applied a remedies table
   listed for one of them to the other. The id is now defined for every
-  number; every id that was defined before is unchanged.
+  number; every id that was defined before is unchanged. `-0` is read as `0`,
+  so a data frame holding one has the id of the same data frame holding the
+  other.
 
 Mended in `ilm_describe()` and `ilm_describe_all()`:
 
