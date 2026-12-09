@@ -1,5 +1,20 @@
 # illumex 0.0.8.9008
 
+Changed in `ilm_recode_errors()` and `ilm_recode_errors_vec()` (draft wording,
+for Craig):
+
+* A new argument, `drop_levels = TRUE`. For a factor, a level named in
+  `errors` that no row of the column holds after the recoding is dropped,
+  whether or not a row held it before; `drop_levels = FALSE` keeps it. A level
+  that another row still holds is kept either way (a row outside `subset` or
+  `ind` can hold it), and so is a level not named in `errors`. On a data frame,
+  `ilm_recode_errors()` used to keep the level that was recoded away; it now
+  drops it by default, as `ilm_recode_errors_vec()` did.
+* Mended: a `replacement` that was not yet a level of a factor became `NA`, with
+  the warning "invalid factor level, NA generated", when `ilm_recode_errors()`
+  recoded a column of a data frame or took `ind`. It is now added as the last
+  level, as `ilm_recode_errors_vec()` did.
+
 Mended in `ilm_describe()` and `ilm_describe_all()`:
 
 * A numeric column, or a group of one, with no non-missing values (all `NA`,
@@ -53,6 +68,11 @@ Faster, with the same results:
   with the groups worked out once, instead of one column at a time. On the
   same data it took 91% to 92% less time and 75% to 87% less memory with
   `by`.
+* `ilm_recode_errors()` and `ilm_recode_errors_vec()` find the values to
+  recode faster: a factor's on its levels, each level once, and a column with
+  no class by a faster match, without first copying the rows of a column
+  whose rows are all chosen. A column with a class, such as a date, is
+  recoded as before. (Draft wording, for Craig; timings to follow.)
 
 # illumex 0.0.8.9007
 

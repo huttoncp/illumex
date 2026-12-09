@@ -5,7 +5,7 @@
 \alias{iml_recode_errors_vec}
 \title{Replace known-bad values in a vector}
 \usage{
-ilm_recode_errors_vec(x, errors, replacement = NA)
+ilm_recode_errors_vec(x, errors, replacement = NA, drop_levels = TRUE)
 }
 \arguments{
 \item{x}{A vector.}
@@ -13,14 +13,23 @@ ilm_recode_errors_vec(x, errors, replacement = NA)
 \item{errors}{Values to recode.}
 
 \item{replacement}{What to put in their place.}
+
+\item{drop_levels}{\code{TRUE} (the default) drops a factor level named in
+\code{errors} that no element of \code{x} holds after the recoding; \code{FALSE} keeps
+it. A level not named in \code{errors} is left as it was, whether or not an
+element holds it. It has no effect on anything that is not a factor.}
 }
 \value{
 A vector of the same length as \code{x}.
 }
 \description{
 The vector path of \code{\link[=ilm_recode_errors]{ilm_recode_errors()}}, exposed for use inside other
-pipelines. Factor levels that are recoded away are dropped.
+pipelines. For a factor, a level named in \code{errors} that no element holds
+after the recoding is dropped, unless \code{drop_levels = FALSE}, and a
+replacement that is not yet a level is added as the last level.
 }
 \examples{
 ilm_recode_errors_vec(factor(c("a", "b", "unknown")), errors = "unknown")
+ilm_recode_errors_vec(factor(c("a", "b", "unknown")), errors = "unknown",
+                      drop_levels = FALSE)
 }

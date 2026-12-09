@@ -652,32 +652,93 @@ ilm_translate <- function(y, old, new, default = NA) {
 ## Restricting to rows/cols matters: a sentinel that means "missing" in one
 ## column can be a legitimate measurement in another.
 
+## `drop_levels` is one TRUE or FALSE
+#' @keywords internal
+#' @noRd
+ilm_check_drop_levels <- function(drop_levels) {
+  if (!(isTRUE(drop_levels) || isFALSE(drop_levels)))
+    stop("`drop_levels` must be TRUE or FALSE", call. = FALSE)
+  invisible(TRUE)
+}
+
+## Which elements of `x` are among `errors`: what `x %in% errors` gives, or for
+## a factor `as.character(x) %in% as.character(errors)`, found faster where it
+## can be.
+## - A factor whose class is "factor" or c("ordered", "factor") is matched on
+##   its levels, each once, and each element takes its level's answer; an
+##   element that is NA takes the answer for NA_character_. A factor with
+##   another class takes the line above, since its as.character() may differ.
+## - A vector with no class and of a basic type, against `errors` with no class
+##   and of a basic type, is matched by collapse::fmatch(), which gives what
+##   %in% gives there (the tests compare the two).
+## - Anything else, a classed column or classed `errors`, takes %in%.
+#' @keywords internal
+#' @noRd
+ilm_recode_hit <- function(x, errors) {
+  if (is.factor(x)) {
+    e <- as.character(errors)
+    if (!(identical(class(x), "factor") || identical(class(x), c("ordered", "factor"))))
+      return(as.character(x) %in% e)
+    hit <- (levels(x) %in% e)[as.integer(x)]
+    if (anyNA(hit)) hit[is.na(hit)] <- NA_character_ %in% e
+    return(hit)
+  }
+  basic <- c("logical", "integer", "double", "character", "complex")
+  if (!is.object(x) && !is.object(errors) && typeof(x) %in% basic && typeof(errors) %in% basic)
+    return(fmatch(x, errors, nomatch = 0L) > 0L)
+  x %in% errors
+}
+
+## A factor recoded: the elements `hit` take `replacement` (NA when it is NA),
+## a replacement that is not a level yet becomes one, added last, and with
+## `drop_levels` a level named in `errors` that no element holds afterwards is
+## dropped, whether or not one held it before. A level not named in `errors` is
+## left as it was, used or not. `keep` returns the factor with `x`'s class and
+## other attributes (the data-frame and `ind` paths, which put the result back
+## into a column); otherwise it is a plain factor, as the vector function gives.
+#' @keywords internal
+#' @noRd
+ilm_recode_factor <- function(x, hit, errors, replacement, drop_levels, keep) {
+  chr <- as.character(x)
+  chr[hit] <- if (is.na(replacement)) NA_character_ else as.character(replacement)
+  lv <- levels(x)
+  if (drop_levels) lv <- lv[!(lv %in% as.character(errors)) | lv %in% chr]
+  if (!is.na(replacement) && !(as.character(replacement) %in% lv))
+    lv <- c(lv, as.character(replacement))
+  if (!keep) return(factor(chr, levels = lv))
+  at <- attributes(x)
+  codes <- match(chr, lv)
+  attributes(codes) <- c(list(levels = lv), at[setdiff(names(at), "levels")])
+  codes
+}
+
 #' Replace known-bad values in a vector
 #'
 #' The vector path of [ilm_recode_errors()], exposed for use inside other
-#' pipelines. Factor levels that are recoded away are dropped.
+#' pipelines. For a factor, a level named in `errors` that no element holds
+#' after the recoding is dropped, unless `drop_levels = FALSE`, and a
+#' replacement that is not yet a level is added as the last level.
 #'
 #' @param x A vector.
 #' @param errors Values to recode.
 #' @param replacement What to put in their place.
+#' @param drop_levels `TRUE` (the default) drops a factor level named in
+#'   `errors` that no element of `x` holds after the recoding; `FALSE` keeps
+#'   it. A level not named in `errors` is left as it was, whether or not an
+#'   element holds it. It has no effect on anything that is not a factor.
 #' @return A vector of the same length as `x`.
 #' @examples
 #' ilm_recode_errors_vec(factor(c("a", "b", "unknown")), errors = "unknown")
+#' ilm_recode_errors_vec(factor(c("a", "b", "unknown")), errors = "unknown",
+#'                       drop_levels = FALSE)
 #' @export
-ilm_recode_errors_vec <- function(x, errors, replacement = NA) {
+ilm_recode_errors_vec <- function(x, errors, replacement = NA, drop_levels = TRUE) {
   if (missing(errors) || !length(errors))
     stop("`errors` must contain at least one value to recode", call. = FALSE)
-  hit <- if (is.factor(x)) as.character(x) %in% as.character(errors)
-         else x %in% errors
-  if (is.factor(x)) {
-    lv <- setdiff(levels(x), as.character(errors))
-    x <- factor(ifelse(hit, NA_character_, as.character(x)), levels = lv)
-    if (!is.na(replacement)) {
-      x <- factor(ifelse(hit, as.character(replacement), as.character(x)),
-                  levels = unique(c(lv, as.character(replacement))))
-    }
-    return(x)
-  }
+  ilm_check_drop_levels(drop_levels)
+  hit <- ilm_recode_hit(x, errors)
+  if (is.factor(x))
+    return(ilm_recode_factor(x, hit, errors, replacement, drop_levels, keep = FALSE))
   ## only where something matched: assigning a text replacement to no
   ## elements still turns a numeric column into text
   if (any(hit)) x[hit] <- replacement
@@ -704,6 +765,13 @@ ilm_recode_errors_vec <- function(x, errors, replacement = NA) {
 #' @param keep_all `TRUE` (the default) returns every row and column, with
 #'   only the chosen cells recoded; `FALSE` returns just the chosen rows and
 #'   columns, recoded.
+#' @param drop_levels `TRUE` (the default) drops a factor level named in
+#'   `errors` that no row of the column holds after the recoding; `FALSE`
+#'   keeps it. A level that some other row still holds is kept either way (a
+#'   row outside `subset` or `ind` can hold it), and so is a level not named in
+#'   `errors`, whether or not a row holds it. A `replacement` that is not yet a
+#'   level of a factor is added as its last level. It has no effect on a column
+#'   that is not a factor.
 #' @return An object of the same shape as `data`, or with `keep_all = FALSE`
 #'   the chosen rows and columns of it.
 #' @examples
@@ -712,13 +780,18 @@ ilm_recode_errors_vec <- function(x, errors, replacement = NA) {
 #' ilm_recode_errors(d, errors = 999, cols = "x")
 #' ## only at site a, and only there returned
 #' ilm_recode_errors(d, errors = 999, subset = c(site = "^a$"), keep_all = FALSE)
+#' ## a factor level that no row holds any more is dropped, or kept
+#' f <- data.frame(g = factor(c("a", "b", "unknown")))
+#' levels(ilm_recode_errors(f, errors = "unknown")$g)
+#' levels(ilm_recode_errors(f, errors = "unknown", drop_levels = FALSE)$g)
 #' @export
 ilm_recode_errors <- function(data, errors, replacement = NA,
                               subset = NULL, cols = NULL, ind = NULL, keep_all = TRUE,
                               subset_negate = FALSE, subset_fixed = FALSE,
-                              cols_negate = FALSE, cols_fixed = FALSE) {
+                              cols_negate = FALSE, cols_fixed = FALSE, drop_levels = TRUE) {
   if (missing(errors) || !length(errors))
     stop("`errors` must contain at least one value to recode", call. = FALSE)
+  ilm_check_drop_levels(drop_levels)
 
   if (is.data.frame(data) || is.matrix(data)) {
     if (!is.null(ind))
@@ -744,10 +817,48 @@ ilm_recode_errors <- function(data, errors, replacement = NA,
       data[ri, ci] <- sub
       return(if (isTRUE(keep_all)) data else data[ri, ci, drop = FALSE])
     }
+    ## rows are positions without repeats, so all of them were chosen when
+    ## there are as many as rows; then no copy of a column's rows is made.
+    ## They must also be in the column's order, since a replacement longer
+    ## than 1 is recycled over the hits in the rows' order.
+    all_rows <- length(ri) == nrow(df) && !is.unsorted(ri)
     for (j in ci) {
       v <- data[[j]]
-      v[ri] <- ilm_recode_errors_vec(v[ri], errors, replacement)
-      data[[j]] <- v
+      if (is.factor(v)) {
+        if (all_rows) hit <- ilm_recode_hit(v, errors)
+        else {
+          hit <- logical(length(v))
+          hit[ri] <- ilm_recode_hit(v[ri], errors)
+        }
+        data[[j]] <- ilm_recode_factor(v, hit, errors, replacement, drop_levels, keep = TRUE)
+        next
+      }
+      if (is.object(v)) {
+        ## a column with a class, such as a date: through the vector function
+        ## on its chosen rows, whose own `[` and `[<-` the class decides
+        v[ri] <- ilm_recode_errors_vec(v[ri], errors, replacement)
+        data[[j]] <- v
+        next
+      }
+      ## a plain column: only where something matched, as in the vector
+      ## function (a text replacement given to no rows would still turn a
+      ## numeric column into text). A matrix held as a column goes through
+      ## its first rows' elements, as `v[ri]` takes them.
+      if (all_rows && is.null(dim(v))) {
+        hit <- ilm_recode_hit(v, errors)
+        if (any(hit)) {
+          v[hit] <- replacement
+          data[[j]] <- v
+        }
+      } else {
+        x <- v[ri]
+        hit <- ilm_recode_hit(x, errors)
+        if (any(hit)) {
+          x[hit] <- replacement
+          v[ri] <- x
+          data[[j]] <- v
+        }
+      }
     }
     return(if (isTRUE(keep_all)) data else data[ri, ci, drop = FALSE])
   }
@@ -755,11 +866,16 @@ ilm_recode_errors <- function(data, errors, replacement = NA,
   if (!is.null(subset) || !is.null(cols))
     stop("`subset` and `cols` apply to data frame or matrix input; use `ind` ",
          "for a vector", call. = FALSE)
-  if (is.null(ind)) return(ilm_recode_errors_vec(data, errors, replacement))
+  if (is.null(ind)) return(ilm_recode_errors_vec(data, errors, replacement, drop_levels))
   bad <- ind[ind < 1 | ind > length(data)]
   if (length(bad))
     stop("index out of range: ", paste(bad, collapse = ", "),
          " (vector has ", length(data), " elements)", call. = FALSE)
+  if (is.factor(data)) {
+    hit <- logical(length(data))
+    hit[ind] <- ilm_recode_hit(data[ind], errors)
+    return(ilm_recode_factor(data, hit, errors, replacement, drop_levels, keep = TRUE))
+  }
   data[ind] <- ilm_recode_errors_vec(data[ind], errors, replacement)
   data
 }
