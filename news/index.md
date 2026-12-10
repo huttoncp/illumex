@@ -34,6 +34,19 @@ Mended in
   were missing, so a cluster’s shares added up to less than 1. It now
   counts them. `share_all` was right and is unchanged.
 
+Mended in the data’s id:
+
+- [`ilm_data_id()`](https://huttoncp.github.io/illumex/reference/ilm_data_id.md)
+  gave `NA` for a data frame holding `-0` or any of many ordinary
+  numbers – 2097153, 4194306, `1 + 2^-21` among them – since one bit
+  pattern was read as missing. Two different data frames of one shape
+  then had the same id, and
+  [`ilm_apply_remedy()`](https://huttoncp.github.io/illumex/reference/ilm_apply_remedy.md)
+  applied a remedies table listed for one of them to the other. The id
+  is now defined for every number; every id that was defined before is
+  unchanged. `-0` is read as `0`, so a data frame holding one has the id
+  of the same data frame holding the other.
+
 Mended in
 [`ilm_describe()`](https://huttoncp.github.io/illumex/reference/ilm_describe.md)
 and
